@@ -147,3 +147,93 @@ nc 127.0.0.1 5000
 - 終了した子プロセスはsignalによってゾンビプロセスが残らないよう対応した。
 ## 共有状態の有無
 - 親プロセスと子プロセスには直接のつながりはなく、clientごとの値はそれぞれの子プロセスに格納されている。
+
+
+## 以下Q4第一回課題追記分
+
+## Q4 Docker環境
+
+### 1. 前提条件
+
+- Ubuntu環境
+- Docker
+- GCC（クライアントのコンパイルに使用）
+
+### 2. Dockerイメージの作成
+
+serverディレクトリに移動する。
+
+```bash
+cd server
+```
+
+Dockerイメージを作成する。
+
+```bash
+docker build -t q3-service:v1 .
+```
+
+### 3. コンテナの起動
+
+以下のコマンドでコンテナを起動する。
+
+```bash
+docker run -d --name q3-service \
+-p 127.0.0.1:5000:5000 q3-service:v1
+```
+
+起動状態を確認する。
+
+```bash
+docker ps
+```
+
+サーバのログを確認する。
+
+```bash
+docker logs q3-service
+```
+
+### 4. クライアントのビルド・接続
+
+別のターミナルでclientディレクトリに移動する。
+
+```bash
+cd client
+```
+
+クライアントをコンパイルする。
+
+```bash
+gcc -o tcp_client tcp_client.c
+```
+
+サーバに接続する。
+
+```bash
+./tcp_client 127.0.0.1 5000
+```
+
+### 5. 使用できるコマンド
+
+| コマンド | 内容 | 例 |
+|---|---|---|
+| UPPER | 文字列を大文字に変換 | UPPER hello |
+| LOWER | 文字列を小文字に変換 | LOWER HELLO |
+| LENGTH | 文字列の文字数を取得 | LENGTH hello |
+
+正常なリクエストには `OK`、不正なリクエストには `ERROR` から始まる応答が返る。
+
+### 6. コンテナの停止・削除
+
+コンテナを停止する。
+
+```bash
+docker stop q3-service
+```
+
+コンテナを削除する。
+
+```bash
+docker rm q3-service
+```
