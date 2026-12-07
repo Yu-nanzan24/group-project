@@ -164,8 +164,23 @@ int main(void)
     }
 
     /* STEP 2: ポート5000を設定 */
+    const char *port_env = getenv("PORT");
+    char *end;
+    long port = 5000;
+
+    if (port_env != NULL && *port_env != '\0') {
+        errno = 0;
+        port = strtol(port_env, &end, 10);
+
+        if (errno != 0 || *end != '\0' ||
+            end == port_env || port < 1 || port > 65535) {
+            fprintf(stderr, "invalid PORT\n");
+            goto done;
+        }
+    }
+
     addr.sin_family = AF_INET;
-    addr.sin_port = htons(5000);
+    addr.sin_port = htons((unsigned short)port);
     addr.sin_addr.s_addr = htonl(INADDR_ANY);
 
     if (bind(listen_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
@@ -179,7 +194,7 @@ int main(void)
         goto done;
     }
 
-    puts("LISTEN 0.0.0.0:5000");
+    printf("LISTEN 0.0.0.0:%ld\n", port);
     fflush(stdout);
 
     /* STEP 4: クライアントを受け付ける */

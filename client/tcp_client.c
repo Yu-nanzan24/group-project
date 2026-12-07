@@ -1,4 +1,4 @@
-
+#include <netdb.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,29 +53,48 @@ static int write_all(int fd, const char *buf, size_t length)
 int main(int argc, char **argv)
 {
     int fd = -1, status = EXIT_FAILURE;
-    struct sockaddr_in addr = {0};
+    struct addrinfo hints = {0}, *result, *rp;
     char buf[1024], *end;
     ssize_t n;
     if (argc != 3) {
-        fprintf(stderr, "usage: %s IPv4 PORT\n", argv[0]); return EXIT_FAILURE;
+        fprintf(stderr, "usage: %s HOST PORT\n", argv[0]); return EXIT_FAILURE;
     }
     errno = 0;
     long port = strtol(argv[2], &end, 10);
     if (errno || *end || end == argv[2] || port < 1 || port > 65535) {
         fprintf(stderr, "invalid port\n"); return EXIT_FAILURE;
     }
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons((unsigned short)port);
-    if (inet_pton(AF_INET, argv[1], &addr.sin_addr) != 1) {
-        fprintf(stderr, "invalid IPv4 address\n"); return EXIT_FAILURE;
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+
+    int gai = getaddrinfo(argv[1], argv[2], &hints, &result);
+    if (gai != 0) {
+        fprintf(stderr, "getaddrinfo: %s\n", gai_strerror(gai));
+        return EXIT_FAILURE;
     }
     signal(SIGPIPE, SIG_IGN);
     /* STEP 1: socket */
-    fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (fd < 0) { perror("socket"); goto done; }
-    /* STEP 2: connect to the SERVER address and port */
-    if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        perror("connect"); goto done;
+    for (rp = result; rp != NULL; rp = rp->ai_next) {
+        fd = socket(rp->ai_family, rp->ai_socktype, rp->ai_protocol);
+
+        if (fd < 0) {
+            perror("socket");
+            continue;
+        }
+
+        if (connect(fd, rp->ai_addr, rp->ai_addrlen) == 0) {
+            break;
+        }
+
+        perror("connect");
+        close(fd);
+        fd = -1;
+    }
+
+    freeaddrinfo(result);
+
+    if (fd < 0) {
+        return EXIT_FAILURE;
     }
     puts("connected; type a short line, Enter to send, Ctrl+D to quit");
     status = EXIT_SUCCESS;
